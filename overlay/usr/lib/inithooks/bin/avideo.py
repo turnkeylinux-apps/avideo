@@ -27,8 +27,23 @@ def usage(s=None):
 DEFAULT_DOMAIN="www.example.com"
 
 
+def configure_apache(apache_data, url_host):
+    """Replace the managed redirect, including one set on an earlier boot."""
+    pattern = (r'(?m)^(\s*# redirect to configured domain or IP \(updated by inithook\)\n)'
+               r'\s*RewriteCond %\{HTTP_HOST\} !\^[^\n]+\$(?: \[NC\])?\n'
+               r'\s*RewriteRule \^/\(\.\*\) https://[^\s]+/\$1 \[R,L\]')
+    def replace(match):
+        return (match.group(1) +
+                '    RewriteCond %{{HTTP_HOST}} !^{}$ [NC]\n'.format(re.escape(url_host)) +
+                '    RewriteRule ^/(.*) https://{}/$1 [R,L]'.format(url_host))
+    updated, count = re.subn(pattern, replace, apache_data)
+    if count != 1:
+        raise RuntimeError('Could not locate the managed AVideo Apache redirect')
+    return updated
+
+
 def normalize_domain(domain):
-    domain = domain.strip().rstrip('/')
+    domain = domain.strip().rstrip('/').lower()
     try:
         ipaddress.ip_address(domain)
     except ValueError:
@@ -90,7 +105,7 @@ def main():
         email = d.get_email(
             "AVideo Email",
             "Please enter email address for the AVideo 'admin' account.",
-            "admin@example.com")
+            inithooks_cache.read('APP_EMAIL', '') or 'admin@example.com')
 
     inithooks_cache.write('APP_EMAIL', email)
 
@@ -101,7 +116,7 @@ def main():
         domain = d.get_input(
             "AVideo Domain",
             "Please enter the Domain or IP address for AVideo.",
-            DEFAULT_DOMAIN)
+            inithooks_cache.read('APP_DOMAIN', '') or DEFAULT_DOMAIN)
 
     if domain == "DEFAULT":
         domain = DEFAULT_DOMAIN
@@ -114,11 +129,7 @@ def main():
     url_host = '[{}]'.format(domain) if ':' in domain else domain
     with open(apache_conf, 'r') as fob:
         apache_data = fob.read()
-    apache_data = apache_data.replace(
-        'RewriteCond %{HTTP_HOST} !^localhost$',
-        'RewriteCond %{{HTTP_HOST}} !^{}$'.format(re.escape(url_host)))
-    apache_data = apache_data.replace(
-        'https://localhost/$1', 'https://{}/$1'.format(url_host))
+    apache_data = configure_apache(apache_data, url_host)
     with open(apache_conf, 'w') as fob:
         fob.write(apache_data)
 

@@ -1,3 +1,10 @@
+turnkey-avideo-19.1 (1) turnkey; urgency=medium
+
+  * Apply the selected AVideo address reliably during setup and subsequent
+    reconfiguration, and retain the current email and address in the prompts.
+
+ -- Liraz Siri <liraz@liraz.org>  Sun, 29 Nov 2026 00:00:00 +0000
+
 turnkey-avideo-19.0.3 (1) turnkey; urgency=medium
 
   * Highlights:
